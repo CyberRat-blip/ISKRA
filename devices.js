@@ -793,12 +793,12 @@ window.IskraDevices=(()=>{
     show()
    }
    if(window.iskraHomeInvite||window.iskraHome&&!cfg.host||web&&window.iskraInvitation)setTimeout(openInvitation,1800)
-   if(window.iskraHome||web)window.addEventListener('hashchange',()=>{
-    const hash=location.hash
+   if(window.iskraHome||web)window.addEventListener('hashchange',event=>{
+    const hash=new URL(event.newURL).hash
     if(web&&/^#pair=[a-f0-9]{16}$/i.test(hash))window.iskraInvitation=hash.slice(6).toLowerCase()
     else if(!window.iskraHome||hash!=='#pair')return
     history.replaceState(history.state,'',location.pathname+location.search)
-    if(visible()){if(!active)drawClient()}else openInvitation()
+    if(visible()){if(!active)drawClient()}else setTimeout(openInvitation,100)
     if(cfg.host&&!active&&!otherInvite())connect(cfg.url)
    })
   }
