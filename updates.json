@@ -1,0 +1,56 @@
+[
+  {
+    "tag_name": "v5.2.1",
+    "assets": [
+      {
+        "name": "ISKRA-Devices-5.2.1-win-x64.exe",
+        "size": 16195072,
+        "state": "uploaded",
+        "digest": "sha256:d281ad64759d0d945bea033747799e48e2aedf6eee96c8a10dd0c8a2bc10b6f3",
+        "browser_download_url": "https://github.com/CyberRat-blip/ISKRA/releases/download/v5.2.1/ISKRA-Devices-5.2.1-win-x64.exe"
+      },
+      {
+        "name": "ISKRA-TV-5.2.1.apk",
+        "size": 6788717,
+        "state": "uploaded",
+        "digest": "sha256:4414c0122f376e4bc9e1f7badf9d6a08ccb69a5aaa6b222d418ca81507bb7c62",
+        "browser_download_url": "https://github.com/CyberRat-blip/ISKRA/releases/download/v5.2.1/ISKRA-TV-5.2.1.apk"
+      },
+      {
+        "name": "ISKRA-Phone-5.2.1.apk",
+        "size": 6788715,
+        "state": "uploaded",
+        "digest": "sha256:3f8e3b89139c315dc0d0e356cd5642189e928b5a377ee0d31efcc57fc8085c81",
+        "browser_download_url": "https://github.com/CyberRat-blip/ISKRA/releases/download/v5.2.1/ISKRA-Phone-5.2.1.apk"
+      },
+      {
+        "name": "ISKRA-5.2.1-Linux-arm64.tar.gz",
+        "size": 135021675,
+        "state": "uploaded",
+        "digest": "sha256:a107f9757ceb8d6c9b0acc13d51520060be8dd04c8f8c62c2cb5c84e4628a29a",
+        "browser_download_url": "https://github.com/CyberRat-blip/ISKRA/releases/download/v5.2.1/ISKRA-5.2.1-Linux-arm64.tar.gz"
+      },
+      {
+        "name": "ISKRA-5.2.1-macOS-arm64.zip",
+        "size": 130793896,
+        "state": "uploaded",
+        "digest": "sha256:1221692116b6acba3b4f8f081e328f5a448ac74411b562079057ddc6022ebd48",
+        "browser_download_url": "https://github.com/CyberRat-blip/ISKRA/releases/download/v5.2.1/ISKRA-5.2.1-macOS-arm64.zip"
+      },
+      {
+        "name": "ISKRA-5.2.1-Linux-x64.tar.gz",
+        "size": 134404176,
+        "state": "uploaded",
+        "digest": "sha256:32fbd070a021648c665b7629a06a2a39dc96204e42d90cc8a9c4fb424518e757",
+        "browser_download_url": "https://github.com/CyberRat-blip/ISKRA/releases/download/v5.2.1/ISKRA-5.2.1-Linux-x64.tar.gz"
+      },
+      {
+        "name": "ISKRA-5.2.1-macOS-x64.zip",
+        "size": 135379941,
+        "state": "uploaded",
+        "digest": "sha256:1b83ec6ebb69ff1f3e6691bb159c1ef2cac3f351be967699b1edb79b3f98d15b",
+        "browser_download_url": "https://github.com/CyberRat-blip/ISKRA/releases/download/v5.2.1/ISKRA-5.2.1-macOS-x64.zip"
+      }
+    ]
+  }
+]
