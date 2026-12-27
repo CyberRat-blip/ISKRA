@@ -1,0 +1,5 @@
+ISKRA · https://github.com/CyberRat-blip/ISKRA/tree/iskra-tv
+Lampa · GPL-2.0 · LICENSE.txt
+PeerJS · MIT · vendor/peerjs-LICENSE.txt
+jsQR · Apache 2.0 · vendor/jsqr-LICENSE.txt
+TweetNaCl.js · public domain · vendor/TweetNaCl-LICENSE.txt
