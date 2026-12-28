@@ -1,4 +1,14 @@
 /* Keep the same palette and the normal library tabs on the standalone site. */
+#webLaunchHelp{position:fixed;z-index:2147483647;top:0;right:0;bottom:0;left:0;background:#121113;color:#fff9f6;display:flex;align-items:center;justify-content:center;padding:6vw;font:18px/1.4 system-ui,sans-serif}
+#webLaunchHelp h2{font-size:1.7em}
+#webLaunchHelp p{margin:.8em 0 1.35em;color:#cbc5c4}
+#webLaunchHelp button,#webLaunchHelp a{display:inline-block;text-decoration:none;margin:.35em .75em .35em 0;border:0;background:#302d30;color:white;border-radius:.65em;font:600 1em/1.4 system-ui,sans-serif;padding:.85em 1.15em;cursor:pointer}
+#webLaunchHelp :focus{outline:3px solid white;outline-offset:4px;background:#ff9480;color:#211a19}
+@supports not selector(:is(a,b)){
+ .tv #cinema,.tv #cinemaDialog{font-size:1.46vw}
+ .tv #cinema :focus,.tv #cinemaDialog :focus,.tv #iskraControls :focus{outline:.2em solid white!important;outline-offset:3px}
+ .tv #cinema .quick,.tv #cinema .arrows,.tv #cinema .pickTools,.tv #cinema .dots,.portable #cinema .movieTogether,.portable #cinemaDialog .sourcePlayer label{display:none!important}
+}
 .standalone-web #cinema :is(.tools .jobsIcon,.content button[data-go=subpage][data-val=downloads]){display:inline-flex!important}
 .standalone-web #cinema :is(.jobsIcon,.tools button){align-items:center;justify-content:center}
 .standalone-web #cinema .viewActions{flex-wrap:wrap}

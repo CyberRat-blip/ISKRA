@@ -1,11 +1,12 @@
 // Integration test. Two isolated browser profiles, real WebRTC data channels,
 // a loopback-only signaling server, and no production data or cloud traffic.
-// node devices/test-direct.cjs build/web-<id>/app
+// node devices/test-direct.cjs build/web-<id>/app [silent-sample.mp4] [--tv]
 const {chromium,devices}=require('playwright')
 const {ExpressPeerServer}=require('peer')
 const http=require('node:http'),express=require('express')
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
-const clip=process.argv[3]&&path.resolve(process.argv[3])
+const tv=process.argv.includes('--tv')
+const clip=process.argv[3]&&process.argv[3]!=='--tv'&&path.resolve(process.argv[3])
 let ranges=0
 const app=express(),server=http.createServer(app)
 const pcDir=path.resolve('build/iskra'),webDir=path.resolve(process.argv[2])
@@ -52,7 +53,7 @@ async function run(){
  const profiles=[]
  try{
   async function page(pc,isNew=true){
-   const p=await browser.newPage({...(pc?{viewport:{width:1240,height:820}}:devices['iPhone 13']),locale:'ru-RU',serviceWorkers:pc||!clip?'block':'allow'})
+   const p=await browser.newPage({...(pc?{viewport:{width:1240,height:820}}:tv?{viewport:{width:1280,height:720}}:devices['iPhone 13']),locale:'ru-RU',serviceWorkers:pc||!clip?'block':'allow'})
    profiles.push(p)
    p.setDefaultTimeout(16000)
    p.on('pageerror',e=>console.error('Page:',e.stack?.slice(0,440)))
@@ -121,7 +122,8 @@ async function run(){
   assert.match(code,/^[a-f0-9]{16}$/)
   const qr=await pc.locator('.pairRow img').screenshot({type:'png'})
   const phone=await page(false)
-  await phone.goto(base+'#pair='+code,{waitUntil:'domcontentloaded'})
+  const clientURL=base+(tv?'?tv':'')
+  await phone.goto(clientURL+'#pair='+code,{waitUntil:'domcontentloaded'})
   await appReady(phone)
   const field=phone.locator('[data-mobile-code]')
   await phone.locator('[data-edit-code]').waitFor()
@@ -129,10 +131,15 @@ async function run(){
   assert(!phone.url().includes(code))
   assert.equal((await field.inputValue()).replaceAll(' ','').toLowerCase(),code)
   await phone.locator('[data-edit-code]').click()
-  await phone.locator('.devicePanel input[type=file]').setInputFiles({name:'code.png',mimeType:'image/png',buffer:qr})
-  await phone.locator('[data-edit-code]').waitFor()
-  assert.equal((await field.inputValue()).replaceAll(' ','').toLowerCase(),code)
-  await phone.locator('[data-edit-code]').click()
+  if(tv){
+   assert.equal(await phone.locator('.devicePanel input[type=file],.ipEntry').count(),0)
+   assert.equal(await phone.evaluate(()=>window.iskraPlatform),'tv')
+  }else{
+   await phone.locator('.devicePanel input[type=file]').setInputFiles({name:'code.png',mimeType:'image/png',buffer:qr})
+   await phone.locator('[data-edit-code]').waitFor()
+   assert.equal((await field.inputValue()).replaceAll(' ','').toLowerCase(),code)
+   await phone.locator('[data-edit-code]').click()
+  }
   await field.fill(short)
   await snap(phone,'pairing')
   await refresh(phone)
@@ -167,12 +174,13 @@ async function run(){
    await snap(phone,'film')
    await phone.locator('.sourceExtra .primary.applySource').first().click()
    await phone.waitForFunction(()=>Array.from(document.querySelectorAll('video')).some(v=>(IskraStream.source(v)||v.src).includes('/__linked/')&&v.readyState>=2),null,{timeout:55000})
-   const url=await phone.evaluate(()=>{
+   const url=await phone.evaluate(tv=>{
     const v=[...document.querySelectorAll('video')].find(v=>(IskraStream.source(v)||v.src).includes('/__linked/'))
-    if(!IskraStream.source(v))throw Error('Expected the mobile stream')
-    v.pause();v.currentTime=Math.min(51,v.duration*.6);return IskraStream.source(v)
-   })
-   await phone.waitForFunction(()=>Array.from(document.querySelectorAll('video')).some(v=>IskraStream.source(v)&&!v.seeking&&v.currentTime>2&&v.readyState>=2),null,{timeout:40000})
+    if(!tv&&!IskraStream.source(v))throw Error('Expected the mobile stream')
+    if(tv&&!v.src.includes('/__linked/'))throw Error('Expected native TV playback')
+    v.pause();v.currentTime=Math.min(51,v.duration*.6);return IskraStream.source(v)||v.src
+   },tv)
+   await phone.waitForFunction(url=>Array.from(document.querySelectorAll('video')).some(v=>(IskraStream.source(v)||v.src)===url&&!v.seeking&&v.currentTime>2&&v.readyState>=2),url,{timeout:40000})
    assert.ok(ranges>0)
    const data=fs.readFileSync(clip)
    const checks=await phone.evaluate(async url=>{
@@ -231,7 +239,7 @@ async function run(){
    await guest.addInitScript(key=>localStorage.setItem(key,JSON.stringify({history:[
     {id:7002,title:'Ролик',original_title:'Synthetic',media_type:'movie',source:'tmdb'}
    ]})),key)
-   await guest.goto(base,{waitUntil:'domcontentloaded'})
+   await guest.goto(clientURL,{waitUntil:'domcontentloaded'})
    await appReady(guest)
    await guest.locator('nav [data-go=media]').click()
    await guest.locator('.tile[data-key="movie_7002"] .tileOpen').first().click()
@@ -249,7 +257,7 @@ async function run(){
    await pc.getByRole('button',{name:'Показать QR'}).click()
   }else await pc.locator('[data-pair=mobile]').click()
   await pc.locator('.pairRow img').waitFor()
-  await phone.goto(base+'?rescan#pair='+code,{waitUntil:'domcontentloaded'})
+  await phone.goto(clientURL+(tv?'&':'?')+'rescan#pair='+code,{waitUntil:'domcontentloaded'})
   await appReady(phone)
   const repair=phone.getByRole('button',{name:'Связать заново'})
   await repair.waitFor()

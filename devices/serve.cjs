@@ -4,7 +4,8 @@ const mime={webmanifest:'application/manifest+json',txt:'text/plain; charset=UTF
 http.createServer((req,res)=>{
  try{
   if(req.headers.host!=='localhost:8181'||req.method!=='GET')throw Error()
-  const name=decodeURIComponent(new URL(req.url,'http://localhost').pathname).slice(1)||'index.html'
+  const route=decodeURIComponent(new URL(req.url,'http://localhost').pathname).slice(1)
+  const name=route==='tv/'?'tv/index.html':route||'index.html'
   const f=path.resolve(root,name)
   if(!f.startsWith(root+path.sep)||name.includes(':')||!fs.statSync(f).isFile())throw Error()
   res.writeHead(200,{'Content-Type':mime[path.extname(f).slice(1)]||'application/octet-stream','Referrer-Policy':'no-referrer'})
