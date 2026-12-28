@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   package:
-    runs-on: macos-15
+    runs-on: macos-26-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,9 +56,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          - os: macos-26
             arch: arm64
-          - os: macos-15-intel
+          - os: macos-26-intel
             arch: x64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
