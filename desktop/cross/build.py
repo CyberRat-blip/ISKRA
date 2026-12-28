@@ -1,4 +1,4 @@
-"""Cross-package official Electron runtimes without extracting Mac symlinks on Windows.
+"""Package Linux on any host and seal macOS apps on an Apple host.
 
     npm run build:iskra
     python desktop/cross/build.py --out build/packages
@@ -18,6 +18,7 @@ import shutil
 import stat
 import struct
 import subprocess
+import sys
 import tarfile
 import urllib.request
 import zipfile
@@ -136,7 +137,8 @@ def build_mac(source, files, dest):
         for name, data, mode in mac_files(source):
             write(name, data, mode)
         for name, data, mode in files:
-            write('ISKRA.app/Contents/Resources/app/' + name, data, stat.S_IFREG | mode)
+            folder = 'Helpers/' if name == 'iskra-library' else 'Resources/app/'
+            write('ISKRA.app/Contents/' + folder + name, data, stat.S_IFREG | mode)
 
 
 def build_linux(source, files, dest):
@@ -167,10 +169,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=pathlib.Path, default=BUILD / 'packages')
     parser.add_argument('--cache', type=pathlib.Path, default=BUILD / 'electron-cache')
-    parser.add_argument('--targets', nargs='+', choices=[*SUMS, 'windows-test'], default=list(SUMS))
+    defaults = ['linux-x64', 'linux-arm64']
+    if sys.platform == 'darwin':
+        defaults += ['darwin-arm64', 'darwin-x64', 'darwin-universal']
+    parser.add_argument('--targets', nargs='+', choices=[*SUMS, 'darwin-universal', 'windows-test'], default=defaults)
     args = parser.parse_args()
     args.out.mkdir(exist_ok=True, parents=True)
+    mac = [target[7:] for target in args.targets if target.startswith('darwin-')]
+    if mac:
+        if sys.platform != 'darwin':
+            parser.error('A macOS host with codesign is required for Mac distribution archives.')
+        import macos
+        macos.package(mac, args.cache, args.out)
     for target in args.targets:
+        if target.startswith('darwin-'):
+            continue
         if target == 'windows-test':
             # This unpacked directory is only used by the local Electron tests.
             for name, data, _ in entries('windows', 'x64'):
@@ -180,10 +193,10 @@ def main():
             continue
         platform, arch = target.split('-')
         files = entries(platform, arch)
-        dest = args.out / (f'ISKRA-{VERSION}-macOS-{arch}.zip' if platform == 'darwin' else f'ISKRA-{VERSION}-Linux-{arch}.tar.gz')
+        dest = args.out / f'ISKRA-{VERSION}-Linux-{arch}.tar.gz'
         temp = dest.with_suffix(dest.suffix + '.partial')
         with runtime(args.cache, target) as source:
-            (build_mac if platform == 'darwin' else build_linux)(source, files, temp)
+            build_linux(source, files, temp)
         temp.replace(dest)
         print(dest.name, sha256(dest), flush=True)
 

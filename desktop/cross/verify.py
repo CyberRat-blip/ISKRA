@@ -17,28 +17,41 @@ VERSION = json.loads((HERE / 'package.json').read_text())['version']
 
 def executable(data, os, arch):
     if os == 'macOS':
+        if arch == 'universal':
+            magic, count = struct.unpack_from('>II', data)
+            assert magic in (0xcafebabe, 0xcafebabf) and count == 2
+            fmt = '>IIQQII' if magic == 0xcafebabf else '>IIIII'
+            found = set()
+            for i in range(count):
+                cpu, _, start, size, *_ = struct.unpack_from(fmt, data, 8 + i * struct.calcsize(fmt))
+                target = {0x1000007: 'x64', 0x100000c: 'arm64'}[cpu]
+                assert 0 < start < start + size <= len(data)
+                executable(data[start:start + size], os, target)
+                found.add(target)
+            assert found == {'arm64', 'x64'}
+            return
         assert data[:4] == b'\xcf\xfa\xed\xfe'
         assert struct.unpack_from('<I', data, 4)[0] == {'x64': 0x1000007, 'arm64': 0x100000c}[arch]
-        if arch == 'arm64':
-            offset, signed = 32, False
-            for _ in range(struct.unpack_from('<I', data, 16)[0]):
-                kind, size = struct.unpack_from('<II', data, offset)
-                if kind == 0x1d:
-                    start, length = struct.unpack_from('<II', data, offset + 8)
-                    signed = 0 < start < start + length <= len(data)
-                offset += size
-            assert signed, 'missing arm64 linker signature'
+        offset, signed = 32, False
+        for _ in range(struct.unpack_from('<I', data, 16)[0]):
+            kind, size = struct.unpack_from('<II', data, offset)
+            if kind == 0x1d:
+                start, length = struct.unpack_from('<II', data, offset + 8)
+                signed = 0 < start < start + length <= len(data)
+            offset += size
+        assert signed, 'missing Mach-O signature'
     else:
         assert data[:6] == b'\x7fELF\x02\x01'
         assert struct.unpack_from('<H', data, 18)[0] == {'x64': 62, 'arm64': 183}[arch]
 
 
 def verify(package):
-    platform, arch = re.match(r'ISKRA-.*-(macOS|Linux)-(x64|arm64)\.', package.name).groups()
+    platform, arch = re.match(r'ISKRA-.*-(macOS|Linux)-(x64|arm64|universal)\.', package.name).groups()
     names, links, data = set(), {}, {}
     prefix = 'ISKRA.app/Contents/' if platform == 'macOS' else 'ISKRA/'
     base = prefix + ('Resources/app/' if platform == 'macOS' else 'resources/app/')
     binary = prefix + ('MacOS/ISKRA' if platform == 'macOS' else 'iskra')
+    helper = prefix + 'Helpers/iskra-library' if platform == 'macOS' else base + 'iskra-library'
 
     def check(name, mode, content, link=None):
         assert name.startswith('ISKRA.app/' if platform == 'macOS' else 'ISKRA/')
@@ -48,7 +61,7 @@ def verify(package):
         names.add(name)
         if link:
             links[name] = posixpath.normpath(posixpath.join(posixpath.dirname(name), link))
-        if name in [binary, base + 'iskra-library'] or '/Contents/MacOS/' in name and content:
+        if name in [binary, helper] or '/Contents/MacOS/' in name and content:
             assert mode & 0o111, name
             executable(content, platform, arch)
         if name.startswith(base) or name.endswith('.app/Contents/Info.plist'):
@@ -61,6 +74,10 @@ def verify(package):
                 mode = item.external_attr >> 16
                 check(item.filename, mode, buf, buf.decode() if stat.S_ISLNK(mode) else None)
         assert len(links) >= 10
+        assert prefix + '_CodeSignature/CodeResources' in names, 'Unsealed macOS app'
+        if arch == 'universal':
+            for cpu in ('arm64', 'x86_64'):
+                assert any(n.endswith(f'/v8_context_snapshot.{cpu}.bin') for n in names)
         # Resolve each path component separately, including Versions/Current.
         for target in links.values():
             resolved = ''
@@ -74,6 +91,7 @@ def verify(package):
                 assert app['CFBundleVersion'] == VERSION
                 assert name[:-len('Info.plist')] + 'MacOS/' + app['CFBundleExecutable'] in names
                 assert app['CFBundleIdentifier'].startswith('app.iskra.desktop')
+                assert name[:-len('Info.plist')] + '_CodeSignature/CodeResources' in names
     else:
         with tarfile.open(package, 'r|gz') as archive:
             for item in archive:
@@ -81,7 +99,7 @@ def verify(package):
                 check(item.name, item.mode, buf, item.linkname)
                 assert not (item.mode & 0o6000)
         assert prefix + 'libffmpeg.so' in names
-    assert binary in names and base + 'iskra-library' in names
+    assert binary in names and helper in names
     for entry in ('main.cjs', 'library.cjs', 'preload.cjs', 'server.cjs', 'package.json', 'README.md'):
         assert data[base + entry] == (HERE / entry).read_bytes(), entry
     assert b'window.iskraShell' in data[base + 'start.html']
@@ -93,6 +111,8 @@ def verify(package):
 
 if __name__ == '__main__':
     directory = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else BUILD / 'packages'
-    for platform, extension in [('macOS', '.zip'), ('Linux', '.tar.gz')]:
-        for arch in ('arm64', 'x64'):
-            verify(directory / f'ISKRA-{VERSION}-{platform}-{arch}{extension}')
+    packages = sorted(directory.glob(f'ISKRA-{VERSION}-macOS-*.zip')) + sorted(directory.glob(f'ISKRA-{VERSION}-Linux-*.tar.gz'))
+    if not packages:
+        raise SystemExit('No packages found for ' + VERSION)
+    for package in packages:
+        verify(package)

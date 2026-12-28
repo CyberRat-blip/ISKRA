@@ -19,7 +19,9 @@ function look(){
  return ''
 }
 const icon=path.join(__dirname,'icon.png')
-const exe=path.join(__dirname,'iskra-library'+(process.platform==='win32'?'.exe':''))
+const exe=process.platform==='darwin'&&app.isPackaged
+ ?path.join(process.resourcesPath,'..','Helpers','iskra-library')
+ :path.join(__dirname,'iskra-library'+(process.platform==='win32'?'.exe':''))
 const mime={js:'application/javascript',css:'text/css',html:'text/html',svg:'image/svg+xml',png:'image/png',ico:'image/x-icon',jpg:'image/jpeg',webp:'image/webp',woff:'font/woff',woff2:'font/woff2',ttf:'font/ttf',wasm:'application/wasm',ogg:'audio/ogg',json:'application/json'}
 const prefs={sandbox:true,contextIsolation:true,nodeIntegration:false,nodeIntegrationInWorker:false,webSecurity:true,webviewTag:false,devTools:false,allowRunningInsecureContent:false}
 const preload=path.join(__dirname,'preload.cjs')

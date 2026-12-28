@@ -1,16 +1,44 @@
-// Run with Playwright and an unpacked Electron executable. No production profile.
+// Run the shipped Mac app or an unpacked Electron executable with a fresh profile.
 const { _electron }=require('playwright')
 const assert=require('node:assert/strict')
 const path=require('node:path'),fs=require('node:fs'),http=require('node:http')
 const project=path.resolve('build/packages/test-shell')
 const dir=fs.mkdtempSync(path.resolve('build','shell-test-'))
 const exe=path.resolve(process.argv[2])
-const clip=path.resolve(process.argv[3])
-const id='testclip00000001',title='Локальное видео',name='Memory ['+id+'].mp4'
+const packaged=process.platform==='darwin'&&exe.endsWith('/ISKRA.app/Contents/MacOS/ISKRA')
+const clip=process.argv[3]&&path.resolve(process.argv[3])
+const id='testclip00000001',title='Локальное видео',name='Memory ['+id+']'+(clip?'.mp4':'.webm')
 const file=path.join(dir,name)
-fs.copyFileSync(clip,file)
-const size=fs.statSync(file).size
-fs.writeFileSync(path.join(dir,'library.json'),JSON.stringify({Folder:dir,Items:[{ID:id,Dir:dir,Name:name,Title:title,State:'ready',Key:'movie_7001',Kind:'movie',Total:size,Done:size}]}))
+async function fixture(screen){
+ if(clip)fs.copyFileSync(clip,file)
+ else{
+  const bytes=await screen.evaluate(async()=>{
+   const canvas=document.createElement('canvas')
+   canvas.width=320;canvas.height=180
+   const ctx=canvas.getContext('2d'),stream=canvas.captureStream(12)
+   const recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8'}),chunks=[]
+   const result=new Promise((ok,fail)=>{
+    recorder.ondataavailable=e=>chunks.push(e.data)
+    recorder.onerror=fail
+    recorder.onstop=()=>ok(new Blob(chunks))
+   })
+   recorder.start()
+   for(let i=0;i<30;i++){
+    ctx.fillStyle='hsl('+i*10+',60%,50%)'
+    ctx.fillRect(0,0,320,180)
+    await new Promise(resolve=>setTimeout(resolve,90))
+   }
+   recorder.stop()
+   const data=await (await result).arrayBuffer()
+   stream.getTracks().forEach(t=>t.stop())
+   return Array.from(new Uint8Array(data))
+  })
+  fs.writeFileSync(file,Buffer.from(bytes))
+ }
+ const size=fs.statSync(file).size
+ assert.ok(size>1000)
+ fs.writeFileSync(path.join(dir,'library.json'),JSON.stringify({Folder:dir,Items:[{ID:id,Dir:dir,Name:name,Title:title,State:'ready',Key:'movie_7001',Kind:'movie',Total:size,Done:size}]}))
+}
 let probes=0
 const server=http.createServer((req,res)=>{
  res.setHeader('Access-Control-Allow-Origin','*')
@@ -23,7 +51,9 @@ async function run(){
  console.log('QA:',dir)
  const address='http://127.0.0.1:'+server.address().port
  for(let stage=0;stage<3;stage++){
-  const shell=await _electron.launch({executablePath:exe,args:['--user-data-dir='+dir,'--mute-audio','--disable-background-networking',project],timeout:30000,env:{...process.env,ELECTRON_DISABLE_SECURITY_WARNINGS:'false'}})
+  const args=['--user-data-dir='+dir,'--mute-audio','--disable-background-networking']
+  if(!packaged)args.push(project)
+  const shell=await _electron.launch({executablePath:exe,args,timeout:45000})
   const proc=shell.process()
   const errors=[]
   proc.stderr.on('data',data=>{if(/Uncaught|Unhandled|exception|ERR_FAILED/i.test(String(data)))console.log(String(data).slice(0,300))})
@@ -32,6 +62,11 @@ async function run(){
   const snap=label=>screen.screenshot({path:path.join(dir,label+'.png')})
   try{
    assert.equal(await shell.evaluate(({app})=>app.getPath('userData')),dir)
+   if(packaged){
+    assert.equal(await shell.evaluate(({app})=>app.isPackaged),true)
+    assert.equal(await shell.evaluate(()=>process.arch),process.arch)
+    assert.equal(await shell.evaluate(({app})=>app.getVersion()),require('./package.json').version)
+   }
    const win=await shell.browserWindow(screen)
    const before=await win.evaluate(w=>w.id)
    screen.on('pageerror',e=>errors.push(e.message))
@@ -42,6 +77,7 @@ async function run(){
    })
    if(stage===0){
     await screen.waitForSelector('#submit:enabled')
+    await fixture(screen)
     assert.ok(await screen.locator('#remember').isChecked())
     await screen.fill('#address',address)
     await snap('connection')

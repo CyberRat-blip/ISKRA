@@ -1,7 +1,7 @@
 // Only the canonical release asset for the installed platform can be offered.
 (() => {
  'use strict'
- const version='5.2.1'
+ const version='5.2.2'
  const repo='CyberRat-blip/ISKRA'
  const api='https://api.github.com/repos/'+repo+'/releases?per_page=20'
  const fallback='https://cyberrat-blip.github.io/ISKRA/updates.json'

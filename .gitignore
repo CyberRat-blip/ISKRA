@@ -19,6 +19,7 @@ temp/
 .idea/
 .claude/
 package-lock.json
+!/package-lock.json
 src/utils/api/okko.js
 .DS_Store
 
@@ -33,6 +34,7 @@ src/utils/api/okko.js
 /desktop/**/*.zip
 /desktop/**/library.json
 /desktop/**/friends.json
+/desktop/cross/__pycache__/
 DECISIONS.md
 PROGRESS.md
 TASKS.md
