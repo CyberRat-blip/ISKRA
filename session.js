@@ -13,6 +13,7 @@
     sessionStorage.setItem('iskra-tv-tab', remote ? 'yes' : 'no');
   } catch {}
   window.iskraPlatform = remote ? 'tv' : 'web';
+  window.iskraMacInstall = !remote && query.has('mac') && !location.hash;
 })();
 window.iskraWebBuild = true;
 // TV mode changes the input method. It still uses the web client's sources and pairing.
