@@ -4,9 +4,9 @@
 
 **[Установить на Mac](https://cyberrat-blip.github.io/ISKRA/?mac)** · [Windows, Linux, Android и Android TV 5.2.1](https://github.com/CyberRat-blip/ISKRA/releases/tag/v5.2.1)
 
-На Mac откройте ISKRA в Safari и выберите **Файл → Добавить в Dock** (macOS 14 и новее). В Chrome выберите установку веб-приложения. Подбирать архив под процессор не нужно.
+На Mac откройте ISKRA в Safari и выберите **Файл → Добавить в Dock → Добавить** (macOS 14 и новее). Если такого пункта нет, нажмите **Продолжить в браузере**. Скачивать ZIP и определять модель процессора не нужно.
 
-[Предварительный выпуск 5.2.2](https://github.com/CyberRat-blip/ISKRA/releases/tag/v5.2.2-preview.1) содержит также настольные сборки для тестирования. У них нет Developer ID и заверения Apple. При проверке на macOS 15 и 27 Gatekeeper отклонил их. Для обычного запуска используйте веб-приложение.
+[Предварительный выпуск 5.2.2](https://github.com/CyberRat-blip/ISKRA/releases/tag/v5.2.2-preview.1) обновляет веб-приложение на Mac и ТВ. Если браузер телевизора не скачивает APK, выберите **Открыть в браузере** или перенесите APK с компьютера на флешке.
 
 [Windows](desktop/README.md) · [Mac и Linux](desktop/cross/README.md) · [Телефон, телевизор, подключение по коду и просмотр офлайн](devices/README.md)
 
