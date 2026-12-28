@@ -1,0 +1,67 @@
+name: Mac preview playback
+
+on:
+  push:
+    branches: [iskra-tv]
+    paths: [.github/workflows/mac-preview.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+# Exercise the exact candidate on additional macOS images without resigning it.
+# Pin both the Mac packages run and the SHA-256 of its SHA256SUMS file.
+env:
+  MAC_RUN: '52215638440'
+  SUMS_HASH: 955a722e6689393abaeef0c609b1024bea2ed792b5afe4b81530cfce53f11b6e
+
+jobs:
+  playback:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: xcode-27
+            arch: arm64
+          - os: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-archives
+          run-id: ${{ env.MAC_RUN }}
+          github-token: ${{ github.token }}
+          path: build/packages
+      - name: Verify the preview archives
+        working-directory: build/packages
+        run: |
+          echo "$SUMS_HASH  SHA256SUMS" | shasum -a 256 -c -
+          shasum -a 256 -c SHA256SUMS
+          cat SHA256SUMS
+      - name: Check signatures and play a local H.264 video
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          sw_vers
+          test "$(node -p 'process.arch')" = "$ARCH"
+          swift devices/test-clip.swift "$RUNNER_TEMP/clip.mp4"
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/qa" playwright@1.62.1
+          export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
+          for cpu in universal "$ARCH"; do
+            app="$RUNNER_TEMP/$cpu/ISKRA.app"
+            ditto -x -k build/packages/ISKRA-*-macOS-"$cpu".zip "$RUNNER_TEMP/$cpu"
+            codesign --verify --deep --strict --verbose=2 "$app"
+            if ! spctl --assess --type execute --verbose=2 "$app"; then
+              echo "::notice::Gatekeeper does not trust this preview for distribution."
+            fi
+            node desktop/cross/test-shell.cjs "$app/Contents/MacOS/ISKRA" "$RUNNER_TEMP/clip.mp4"
+          done
