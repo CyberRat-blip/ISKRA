@@ -62,13 +62,22 @@ def seal(app):
     def sign(path):
         run('codesign', '--force', '--sign', '-', '--timestamp=none', path)
 
+    bundles = []
     for path in sorted(app.rglob('*'), key=lambda p: -len(p.parts)):
         if path.is_symlink():
             continue
         if path.is_dir() and path.suffix in ('.app', '.framework'):
-            sign(path)
+            bundles.append(path)
         elif macho(path):
+            # codesign treats a bundle's main executable as the whole bundle.
+            # Seal it only after every loose tool, including Contents/Helpers.
+            if path.parent.name == 'MacOS' and path.parent.parent.name == 'Contents':
+                continue
+            if path.parents[1].name == 'Versions' and path.parents[2].name == path.name + '.framework':
+                continue
             sign(path)
+    for bundle in bundles:
+        sign(bundle)
     sign(app)
     verify(app)
 
