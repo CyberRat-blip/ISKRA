@@ -126,14 +126,15 @@ def mac_files(source):
 
 
 def build_mac(source, files, dest):
-    with zipfile.ZipFile(dest, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6, allowZip64=True) as out:
+    # This staging archive is immediately expanded. Only ditto compresses the sealed app.
+    with zipfile.ZipFile(dest, 'w', compression=zipfile.ZIP_STORED, allowZip64=True) as out:
         def write(name, data, mode):
             info = zipfile.ZipInfo(name)
             info.create_system = 3
             info.external_attr = mode << 16
             if name.endswith('/'):
                 info.external_attr |= 0x10
-            out.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
+            out.writestr(info, data)
         for name, data, mode in mac_files(source):
             write(name, data, mode)
         for name, data, mode in files:

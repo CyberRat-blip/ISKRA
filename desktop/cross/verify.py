@@ -84,7 +84,7 @@ def verify(package):
             for component in target.split('/'):
                 resolved = posixpath.join(resolved, component)
                 resolved = links.get(resolved, resolved)
-            assert resolved in names or resolved + '/' in names, target
+            assert resolved in names or any(entry.startswith(resolved + '/') for entry in names), target
         for name, buf in data.items():
             if name.endswith('.app/Contents/Info.plist'):
                 app = plistlib.loads(buf)

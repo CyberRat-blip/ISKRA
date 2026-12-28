@@ -1,4 +1,4 @@
-"""Build and validate self-signed test archives with Apple's native tools."""
+"""Build and validate ad hoc test archives with Apple's native tools."""
 import filecmp
 import os
 from pathlib import Path
@@ -41,7 +41,7 @@ def combine(arm, intel, dest):
         elif macho(a):
             run('lipo', '-create', a, x, '-output', dest / name)
             (dest / name).chmod(stat.S_IMODE(a.stat().st_mode))
-            run('lipo', '-verify_arch', 'arm64', 'x86_64', dest / name)
+            run('lipo', dest / name, '-verify_arch', 'arm64', 'x86_64')
         elif a.is_file() and not filecmp.cmp(a, x, shallow=False):
             raise ValueError(f'Resources differ: {name}')
 
