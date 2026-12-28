@@ -1,0 +1,41 @@
+name: TV and Mac browsers
+
+on:
+  push:
+    branches: [iskra-tv]
+    paths:
+      - .github/workflows/web-mac.yml
+      - devices/test-tv-web.cjs
+      - devices/test-clip.swift
+      - devices/pwa/**
+      - devices/build-web.cjs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Build web client
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build:iskra
+          node devices/build-web.cjs > build/web-dir.txt
+      - name: Test the TV launcher and stored video in WebKit
+        env:
+          CHROME: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+        run: |
+          swift devices/test-clip.swift "$RUNNER_TEMP/clip.mp4"
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/qa" playwright@1.62.1
+          export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
+          "$NODE_PATH/.bin/playwright" install webkit
+          node devices/test-tv-web.cjs "$(cat build/web-dir.txt)/app" "$RUNNER_TEMP/clip.mp4"

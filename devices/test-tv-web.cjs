@@ -87,7 +87,7 @@ async function check(browser,base,engine){
     delete Promise.allSettled
     delete Promise.any
     delete AbortSignal.timeout
-    delete crypto.__proto__.randomUUID
+    delete Object.getPrototypeOf(crypto).randomUUID
    })
   }
   await page.addInitScript(()=>{
@@ -109,6 +109,15 @@ async function check(browser,base,engine){
   await page.waitForSelector('[data-mobile-code]')
   assert.equal(await page.locator('[data-scan],.ipEntry').count(),0)
   await shot('pair')
+  const dismiss=page.locator('#cinemaDialog .cancel')
+  const rect=await dismiss.boundingBox()
+  await dismiss.focus()
+  const focused=await dismiss.boundingBox()
+  assert.ok(Math.abs(rect.x-focused.x)<3&&Math.abs(rect.y-focused.y)<3,'Focus moved the close button')
+  await dismiss.click()
+  await page.waitForSelector('dialog[open]',{state:'detached'})
+  await page.locator('.tools [data-go=devices]').click()
+  await page.waitForSelector('[data-mobile-code]')
   await page.evaluate(()=>window.dispatchEvent(new KeyboardEvent('keydown',{keyCode:10009,bubbles:true,cancelable:true})))
   await page.waitForSelector('dialog[open]',{state:'detached'})
   await page.locator('nav [data-go=media]').click()
@@ -122,7 +131,22 @@ async function check(browser,base,engine){
    await page.locator('.pocketForm [data-play]').click()
    await page.waitForFunction(()=>Array.from(document.querySelectorAll('video')).some(v=>v.currentTime>0.2&&!v.paused))
    await shot('video')
+   await key('Enter')
+   await page.waitForFunction(()=>document.querySelector('#pocketVideo video')?.paused)
+   await key('ArrowRight')
+   await page.waitForFunction(()=>document.querySelector('#pocketVideo video')?.currentTime>2)
+   await key('ArrowLeft')
+   await page.waitForFunction(()=>document.querySelector('#pocketVideo video')?.currentTime<2)
+   await key('Enter')
+   await page.waitForFunction(()=>document.querySelector('#pocketVideo video')?.paused===false)
+   await key('Escape')
+   await page.waitForSelector('#pocketVideo',{state:'detached'})
   }
+  await page.reload({waitUntil:'domcontentloaded'})
+  await page.waitForSelector('#cinema .tools')
+  assert.equal(await page.evaluate(()=>window.iskraPlatform),'tv')
+  await page.goto(base,{waitUntil:'domcontentloaded'})
+  assert.equal(await page.evaluate(()=>window.iskraPlatform),'web')
   assert.deepEqual(errors,[])
   console.log(engine,'Web TV, navigation, pairing form and video sources OK')
  }catch(e){
@@ -131,12 +155,51 @@ async function check(browser,base,engine){
   throw e
  }finally{await page.close()}
 }
+async function macOffline(browser,base){
+ const page=await browser.newPage({viewport:{width:1366,height:820},locale:'ru-RU'})
+ page.setDefaultTimeout(30000)
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url())
+  return url.origin===new URL(base).origin||['blob:','data:'].includes(url.protocol)?route.continue():route.abort()
+ })
+ try{
+  const open=async()=>{
+   await page.goto(base,{waitUntil:'domcontentloaded'})
+   await page.waitForSelector('#cinema .tools')
+   await page.waitForSelector('#dawn',{state:'detached'})
+   await page.waitForFunction(()=>navigator.serviceWorker.controller)
+   await page.locator('.jobsIcon').click()
+   await page.locator('.pocketStatus.ready').waitFor()
+  }
+  await open()
+  await page.locator('.pocketAdd').click()
+  await page.locator('[data-pick=file]').click()
+  await page.locator('.pocketFile input').setInputFiles(sample)
+  await page.locator('.pocketForm [data-save]').click()
+  await page.locator('.pocketWatch').first().waitFor()
+  await open()
+  await page.locator('.pocketWatch').first().click()
+  await page.waitForFunction(()=>document.querySelector('#pocketVideo video')?.currentTime>.15)
+  await page.evaluate(()=>document.querySelector('#pocketVideo video').currentTime=4)
+  await page.waitForFunction(()=>document.querySelector('#pocketVideo video')?.currentTime>4.1)
+  assert.deepEqual(errors,[])
+  console.log('Mac WebKit: imported H.264, reopened library, local playback and seek OK')
+ }catch(e){
+  console.error(await page.evaluate(()=>{const v=document.querySelector('#pocketVideo video');return [v?.currentSrc.split(':')[0],v?.error?.code,v?.readyState,document.querySelector('.pocketError')?.textContent]}),errors)
+  throw e
+ }finally{await page.close()}
+}
 async function main(){
  console.log(output)
  const base='http://127.0.0.1:'+server.address().port+'/ISKRA/'
  for(const engine of ['chrome','webkit']){
   const browser=await (engine==='chrome'?chromium.launch({headless:true,chromiumSandbox:true,executablePath:process.env.CHROME,args:['--mute-audio']}):webkit.launch({headless:true}))
-  try{await check(browser,base,engine)}finally{await browser.close()}
+  try{
+   await check(browser,base,engine)
+   if(process.platform==='darwin'&&engine==='webkit'&&sample)await macOffline(browser,base)
+  }finally{await browser.close()}
  }
 }
 server.listen(0,'127.0.0.1',()=>main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close()))
