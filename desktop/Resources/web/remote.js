@@ -15,7 +15,7 @@
   return Array.from(a,(v,i)=>([4,6,8,10].includes(i)?'-':'')+v.toString(16).padStart(2,'0')).join('')
  }
  const active=()=>doc.activeElement
- const input=el=>el?.matches('textarea,input:not([type=checkbox],[type=range],[type=radio],[type=button]),select')
+ const input=el=>el?.matches('textarea,input:not([type=checkbox]):not([type=range]):not([type=radio]):not([type=button]),select')
  const root=()=>$('#cinema:not([hidden])')
  const dialog=()=>$('dialog[open]')
  const video=()=>$('#iskraControls')
@@ -154,17 +154,19 @@
  window.addEventListener('keydown',e=>{
   if(!front()||e.ctrlKey||e.altKey)return
   if(e.target.closest?.('.boardPicker')?.boardKey?.(e)){e.preventDefault();e.stopImmediatePropagation();return}
-  if(e.key.startsWith('Arrow')){
-   if(!move(e.key))return
-  }else if(e.key==='Enter'||e.key==='Select'||e.keyCode===23){
+  const mapped={37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',10009:'Escape',461:'Escape',4:'Escape'}
+  const key=mapped[e.keyCode]||e.key||''
+  if(key.startsWith('Arrow')){
+   if(!move(key))return
+  }else if(key==='Enter'||key==='Select'){
    const current=active()
    if(input(current)){current.dataset.editing='yes';return}
    if(!e.repeat&&visible(current)&&current!==doc.body)current.click()
    else if(!e.repeat)settle()
-  }else if(e.key==='Escape'||e.key==='Backspace'&&!input(active())){
-   if(!e.isTrusted&&!e.keyCode&&e.key==='Escape')return
+  }else if(key==='Escape'||key==='GoBack'||key==='BrowserBack'||key==='Backspace'&&!input(active())){
+   if(!e.isTrusted&&!e.keyCode&&key==='Escape')return
    if(!e.isTrusted&&e.code==='Escape'&&e.keyCode===27)return
-   window.iskraBack()
+   if(!window.iskraBack()&&window.iskraWebBuild)return
   }else return
   e.preventDefault();e.stopImmediatePropagation()
  },true)

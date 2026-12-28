@@ -1593,7 +1593,7 @@ root.addEventListener('pointerup',e=>endDrag(e,false));
 root.addEventListener('pointercancel',e=>endDrag(e,true));
 window.addEventListener('blur',()=>endDrag(null,true));
 function homeVisible(){
- return !root.hidden&&!document.body.classList.contains('settings--open')&&!$('.settings.animate,.selectbox__layer:has(+ .selectbox__body.show),.modal,.player,.extensions,.search--open,.screensaver:not(.hide)') && !/^settings|^select|^modal|^extension|^player/.test(L.Controller.enabled()?.name||'');
+ return !root.hidden&&!document.body.classList.contains('settings--open')&&!$('.settings.animate,.selectbox__layer + .selectbox__body.show,.modal,.player,.extensions,.search--open,.screensaver:not(.hide)') && !/^settings|^select|^modal|^extension|^player/.test(L.Controller.enabled()?.name||'');
 }
 // At the root of the original Lampa stack, Activity.backward() has nowhere to go.
 function closeSidebar(e){
@@ -1674,7 +1674,7 @@ function styleDetail(e,c,box){
  const line=panel.find('.full-start-new__rate-line');
  line.find('.rate--tmdb').prepend(ic('star'));
  line.append([year(c),duration,names].filter(Boolean).map(s=>`<span class="detailFact">${esc(s)}</span>`).join(''));
- const text=movie.tagline||c.overview?.split(/(?<=[.!?])\s/)[0];
+ const text=movie.tagline||c.overview?.match(/^[\s\S]*?(?:[.!?](?=\s)|$)/)?.[0];
  if(text)line.after(`<div class="detailLead">${esc(text)}</div>`);
  const bar=progress(c);
  if(bar)box.before(`<div class="detailProgress">${bar}</div>`);
@@ -3726,7 +3726,8 @@ function exploreGrid(area,path,f,yearOnly=false){
  }
  function render(){
   const run=++revision
-  const pills=[...f.genres.map(g=>genre[g]),...f.years,f.country,f.language?new Intl.DisplayNames('ru',{type:'language'}).of(f.language):'',f.rating?'TMDB ≥ '+f.rating:'',f.unseen?'Не смотрел':'',f.second?'Затем · '+sortNames[f.second]:''].filter(Boolean)
+  const language=f.language&&Intl.DisplayNames?new Intl.DisplayNames('ru',{type:'language'}).of(f.language):f.language
+  const pills=[...f.genres.map(g=>genre[g]),...f.years,f.country,language,f.rating?'TMDB ≥ '+f.rating:'',f.unseen?'Не смотрел':'',f.second?'Затем · '+sortNames[f.second]:''].filter(Boolean)
   area.innerHTML='<div class="exploreBar">'+(yearOnly?'<div class="yearType"><button data-tv="0" class="'+(!tv?'selected':'')+'">Фильмы</button><button data-tv="1" class="'+(tv?'selected':'')+'">Сериалы</button></div>':'')+
    '<select aria-label="Сортировка" class="sortMain">'+options(sortNames,f.order)+'</select><button class="secondary filterOpen">Фильтры'+(pills.length?' · '+pills.length:'')+'</button>'+
    (pills.length?'<button class="inline resetGrid">Сбросить</button>':'')+'</div>'+

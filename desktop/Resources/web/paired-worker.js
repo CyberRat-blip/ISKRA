@@ -18,7 +18,12 @@
   // this random handle has a matching entry. Other tabs return no data.
   const initiator=event.clientId&&await self.clients.get(event.clientId)
   const pages=initiator?[initiator]:await self.clients.matchAll({type:'window'})
-  const {client,info}=await Promise.any(pages.filter(c=>c.url.startsWith(scope.href)).map(async client=>({client,info:await ask(client,token,0,0)})))
+  const requests=pages.filter(c=>c.url.startsWith(scope.href)).map(async client=>({client,info:await ask(client,token,0,0)}))
+  const {client,info}=await new Promise((resolve,reject)=>{
+   let remaining=requests.length
+   if(!remaining)reject(Error('no client'))
+   for(const request of requests)request.then(resolve,e=>{if(!--remaining)reject(e)})
+  })
   const size=info.size
   if(!Number.isSafeInteger(size)||size<=0)throw Error('size')
   const headers={'Accept-Ranges':'bytes','Content-Type':info.type,'Cache-Control':'no-store',

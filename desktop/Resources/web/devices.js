@@ -77,7 +77,8 @@ window.IskraDevices=(()=>{
   const cross=!!window.iskraCross
   const pc=cross||!!window.iskraDeviceHost&&!!window.chrome?.webview&&location.origin==='http://localhost:8181'
   const fromPC=window.iskraHomeKind==='pc',homeProfile=fromPC?'профилем на ПК':'профилем телевизора'
-  const clientName=/iPhone/.test(navigator.userAgent)?'iPhone':/iPad/.test(navigator.userAgent)?'iPad':/Android/.test(navigator.userAgent)?'Android':pc?'ПК':'Браузер'
+  const webTV=!!window.iskraWebBuild&&window.iskraPlatform==='tv'
+  const clientName=webTV?'ТВ':/iPhone/.test(navigator.userAgent)?'iPhone':/iPad/.test(navigator.userAgent)?'iPad':/Android/.test(navigator.userAgent)?'Android':pc?'ПК':'Браузер'
   const store=key+'-devices',baseKey=store+'-base'
   let cfg=JSON.parse(localStorage.getItem(store)||'{}'),keys,me
   const save=()=>localStorage.setItem(store,json(cfg))
@@ -435,7 +436,7 @@ window.IskraDevices=(()=>{
     edit.dataset.editCode=''
     panel.appendChild(edit)
    }
-   if(!cross&&(web||window.iskraPlatform==='phone')){
+   if(!webTV&&!cross&&(web||window.iskraPlatform==='phone')){
     const photo=add('input','')
     photo.type='file';photo.accept='image/*';photo.setAttribute('capture','environment');photo.hidden=true
     photo.onchange=async()=>{
@@ -705,7 +706,7 @@ window.IskraDevices=(()=>{
      drawClient()
     }))
    }else if(web||codeMode){
-    add('p',window.iskraInvitation?'Объединить историю, оценки и плейлисты?':'Введите код с ПК или ТВ либо отсканируйте QR.')
+    add('p',window.iskraInvitation?'Объединить историю, оценки и плейлисты?':webTV?'Введите код из раздела «Мои устройства» на ПК.':'Введите код с ПК или ТВ либо отсканируйте QR.')
     mobileForm()
     if(!web&&!cross)panel.appendChild(manual(()=>{codeMode=false;drawClient()}))
    }else{
