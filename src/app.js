@@ -773,11 +773,11 @@ function showApp(){
     startApp()
 }
 
-// The web library and paired devices can work while catalogue services are
+// The local library and paired devices can work while catalogue services are
 // unavailable. Allow quick probes to finish and let late results update the
 // catalogue in the background without advancing the startup queue twice.
 function catalogProbe(task){
-    if(!window.iskraWebBuild) return task
+    if(!window.iskraWebBuild && !window.iskraCross) return task
 
     return (next)=>{
         if(navigator.onLine === false) return next()

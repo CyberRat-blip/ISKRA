@@ -134,7 +134,15 @@ async function run(){
     const other=await setting
     await other.locator('#stop').waitFor()
     await other.locator('#remember').uncheck()
-    await other.locator('#skip:enabled').click()
+    // Electron can destroy the settings renderer before Playwright receives
+    // the click acknowledgement. Require the close event and saved preference.
+    const closed=other.waitForEvent('close',{timeout:12000})
+    const dismiss=other.locator('#skip:enabled').click().catch(error=>{
+     if(!other.isClosed()||!error.message.includes('Target page, context or browser has been closed'))throw error
+    })
+    await Promise.all([closed,dismiss])
+    assert.equal(screen.isClosed(),false)
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'server-choice.json'),'utf8')).auto,false)
     console.log('Automatic entry, device menu and opt-out OK')
    }else console.log('Skipped connection without probing OK')
    assert.equal(probes,stage===0?2:3)

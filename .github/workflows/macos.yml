@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/macos.yml
       - desktop/cross/**
+      - devices/test-clip.swift
   workflow_dispatch:
 
 permissions:
@@ -56,9 +57,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-26
+          - os: xcode-27
             arch: arm64
           - os: macos-26-intel
+            arch: x64
+          - os: macos-15-intel
             arch: x64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -77,13 +80,18 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
         run: |
+          sw_vers
           test "$(node -p 'process.arch')" = "$ARCH"
           (cd build/packages && shasum -a 256 -c SHA256SUMS)
+          swift devices/test-clip.swift "$RUNNER_TEMP/clip.mp4"
           npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/qa" playwright@1.62.1
           export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
           for cpu in universal "$ARCH"; do
             app="$RUNNER_TEMP/$cpu/ISKRA.app"
             ditto -x -k build/packages/ISKRA-*-macOS-"$cpu".zip "$RUNNER_TEMP/$cpu"
             codesign --verify --deep --strict --verbose=2 "$app"
-            node desktop/cross/test-shell.cjs "$app/Contents/MacOS/ISKRA"
+            if ! spctl --assess --type execute --verbose=2 "$app"; then
+              echo "::notice::Gatekeeper does not trust this preview for distribution."
+            fi
+            node desktop/cross/test-shell.cjs "$app/Contents/MacOS/ISKRA" "$RUNNER_TEMP/clip.mp4"
           done
