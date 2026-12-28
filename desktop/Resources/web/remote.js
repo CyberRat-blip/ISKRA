@@ -153,6 +153,10 @@
  },true)
  window.addEventListener('keydown',e=>{
   if(!front()||e.ctrlKey||e.altKey)return
+  if(dialog()?.tvKey&&!['Escape','Backspace','GoBack','BrowserBack'].includes(e.key)&&![10009,461,4,27].includes(e.keyCode)){
+   dialog().tvKey(e)
+   return
+  }
   if(e.target.closest?.('.boardPicker')?.boardKey?.(e)){e.preventDefault();e.stopImmediatePropagation();return}
   const mapped={37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',23:'Enter',10009:'Escape',461:'Escape',4:'Escape'}
   const key=mapped[e.keyCode]||e.key||''

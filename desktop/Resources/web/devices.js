@@ -73,7 +73,7 @@ window.IskraDevices=(()=>{
  }
 
  function init({key,open,snapshot,merge,apply,hashOf,releaseLink}){
-  const tv=window.iskraPlatform==='tv'&&location.origin==='http://localhost:8181'&&!new URLSearchParams(location.search).has('tv')
+  const tv=window.iskraPlatform==='tv'&&!window.iskraWebBuild&&location.origin==='http://localhost:8181'
   const cross=!!window.iskraCross
   const pc=cross||!!window.iskraDeviceHost&&!!window.chrome?.webview&&location.origin==='http://localhost:8181'
   const fromPC=window.iskraHomeKind==='pc',homeProfile=fromPC?'профилем на ПК':'профилем телевизора'

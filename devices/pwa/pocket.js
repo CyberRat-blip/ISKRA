@@ -289,6 +289,26 @@ window.IskraPocket=(()=>{
    document.addEventListener('visibilitychange',visibility)
    window.addEventListener('pagehide',visibility)
    layer.addEventListener('pointermove',controls);layer.addEventListener('pointerdown',controls)
+   if(window.iskraPlatform==='tv'){
+    // Handle TV keys before the spatial navigator chooses the close button.
+    video.tabIndex=0
+    function remote(e){
+     if(closed||!layer.open||e.altKey||e.ctrlKey||e.metaKey)return
+     const key=({13:'Enter',23:'Enter',37:'ArrowLeft',39:'ArrowRight',415:'MediaPlay',19:'MediaPause',412:'MediaRewind',417:'MediaFastForward'})[e.keyCode]||e.key
+     const back=key==='ArrowLeft'||key==='MediaRewind'
+     if(back||key==='ArrowRight'||key==='MediaFastForward'){
+      if(Number.isFinite(video.duration))video.currentTime=Math.max(0,Math.min(video.duration-.1,video.currentTime+(back?-10:10)))
+     }else if(['Enter','Select',' ','MediaPlayPause','MediaPlay','MediaPause'].includes(key)){
+      if(!e.repeat){
+       if(!error.hidden)layer.close()
+       else if(key==='MediaPlay'||key!=='MediaPause'&&video.paused)requestPlay()
+       else video.pause()
+      }
+     }else return
+     e.preventDefault();e.stopImmediatePropagation();controls()
+    }
+    layer.tvKey=remote
+   }
    layer.showModal()
    function fail(msg){
     if(closed)return
@@ -302,7 +322,7 @@ window.IskraPocket=(()=>{
     })
    }
    start.onclick=requestPlay
-   video.onerror=()=>fail(row.file?'Не удалось открыть копию. Проверьте формат видео. Для iPhone подойдёт MP4 с H.264 и AAC.':'Видео недоступно. Проверьте ссылку, подключение и поддержку формата.')
+   video.onerror=()=>fail(row.file?'Не удалось открыть копию. Попробуйте MP4 с видео H.264 и звуком AAC.':'Видео недоступно. Проверьте ссылку, подключение и поддержку формата.')
    video.onloadedmetadata=()=>{
     if(!seeked&&Number.isFinite(video.duration)&&timeline.time>0&&timeline.percent<97&&timeline.time<video.duration-1)video.currentTime=timeline.time
     seeked=true
