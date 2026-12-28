@@ -1,10 +1,14 @@
 # ISKRA для компьютера, телефона и телевизора
 
-Версия 5.2.1 в ветке «iskra-tv». [Windows](desktop/README.md) · [Linux и macOS](desktop/cross/README.md) · [Настройка, QR, управление с пульта и сборка](devices/README.md).
+**[Открыть ISKRA в браузере](https://cyberrat-blip.github.io/ISKRA/)** · **[Смотреть с пультом на ТВ](https://cyberrat-blip.github.io/ISKRA/?tv)** · [Установить APK на Android TV](https://cyberrat-blip.github.io/ISKRA/tv/)
 
-**[Открыть ISKRA на телефоне](https://cyberrat-blip.github.io/ISKRA/)** · [Как смотреть без ПК и сохранить фильм офлайн](devices/README.md)
+**[Установить на Mac](https://cyberrat-blip.github.io/ISKRA/?mac)** · [Windows, Linux, Android и Android TV 5.2.1](https://github.com/CyberRat-blip/ISKRA/releases/tag/v5.2.1)
 
-**[Скачать ISKRA 5.2.1](https://github.com/CyberRat-blip/ISKRA/releases/tag/v5.2.1)** · [Установить на Android TV](https://cyberrat-blip.github.io/ISKRA/tv/)
+На Mac откройте ISKRA в Safari и выберите **Файл → Добавить в Dock** (macOS 14 и новее). В Chrome выберите установку веб-приложения. Подбирать архив под процессор не нужно.
+
+[Предварительный выпуск 5.2.2](https://github.com/CyberRat-blip/ISKRA/releases/tag/v5.2.2-preview.1) содержит также настольные сборки для тестирования. У них нет Developer ID и заверения Apple. При проверке на macOS 15 и 27 Gatekeeper отклонил их. Для обычного запуска используйте веб-приложение.
+
+[Windows](desktop/README.md) · [Mac и Linux](desktop/cross/README.md) · [Телефон, телевизор, подключение по коду и просмотр офлайн](devices/README.md)
 
 Начиная с 5.2.1 ISKRA при запуске проверяет выпуски на GitHub. Если есть новая сборка для вашего устройства, вверху справа появляется круглая кнопка со стрелкой вверх. [Как обновиться](devices/README.md#обновления).
 
