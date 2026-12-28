@@ -2,12 +2,14 @@
 ;(function(){
     const query = new URLSearchParams(location.search)
     let remote = query.has('tv')
-    // The catalogue replaces the query while navigating. Keep the remote on
-    // a reload in this tab, but clear it on a fresh visit to the ordinary site.
+    // A direct TV link opened by the previous version can lose ?tv on update.
+    // A fresh visit to the ordinary site still explicitly chooses web mode.
     try {
-        if (query.has('component') && sessionStorage.getItem('iskra-tv-tab') === 'yes') remote = true
-        if (remote) sessionStorage.setItem('iskra-tv-tab','yes')
-        else sessionStorage.removeItem('iskra-tv-tab')
+        if (!remote && query.has('component')) {
+            const saved = sessionStorage.getItem('iskra-tv-tab')
+            remote = saved === 'yes' || (saved === null && /Smart.?TV|Android TV|GoogleTV|AFT\w+|BRAVIA|MiTV|Tizen|web0s|webOS|NetCast|Orsay/i.test(navigator.userAgent))
+        }
+        sessionStorage.setItem('iskra-tv-tab', remote ? 'yes' : 'no')
     } catch {}
     window.iskraPlatform = remote ? 'tv' : 'web'
 }())

@@ -4,18 +4,46 @@ const assert=require('node:assert/strict')
 const path=require('node:path'),fs=require('node:fs'),http=require('node:http')
 const root=path.resolve(process.argv[2]),sample=process.argv[3]
 const output=fs.mkdtempSync(path.resolve('build','tv-web-test-'))
+function checkSession(){
+ const script=new (require('node:vm').Script)(fs.readFileSync(path.join(root,'session.js'),'utf8'))
+ const session=new Map()
+ const sessionStorage={getItem:key=>session.get(key)??null,setItem:(key,value)=>session.set(key,value)}
+ function mode(search,userAgent='Desktop'){
+  const window={}
+  script.runInNewContext({window,URLSearchParams,location:{search,hash:''},navigator:{userAgent},sessionStorage,
+   document:{documentElement:{classList:{add(){}}}}})
+  return window.iskraPlatform
+ }
+ assert.equal(mode('?component=main','Android TV'),'tv')
+ assert.equal(mode('','Android TV'),'web')
+ assert.equal(mode('?component=main','Android TV'),'web')
+ session.clear()
+ assert.equal(mode('?component=main'),'web')
+ session.set('iskra-tv-tab','yes')
+ assert.equal(mode('?component=main'),'tv')
+ assert.equal(mode(''),'web')
+}
 async function isolate(page,base,errors){
  page.on('pageerror',e=>errors.push(e.message.replace(/\?[^\s]+/g,'').slice(0,120)))
  await page.addInitScript(()=>{
   // WebKit bypasses page interception once a service worker controls the tab.
-  // Keep external catalogue lookups on this test server even after a reload.
+  // Keep catalogue fixtures local, including when a navigation cancels requests.
   const mock=uri=>{
    const url=new URL(uri,location.href)
    if(!/^https?:$/.test(url.protocol)||url.origin===location.origin)return null
-   return /themoviedb\.org$/.test(url.hostname)?'./catalogue-test.json':'./offline-test.json'
+   if(url.pathname==='/api/checker')return './mirror-test'
+   if(url.hostname.startsWith('geo.'))return './region-test'
+   return /themoviedb\.org$|^tmdb\./.test(url.hostname)?'./catalogue-test.json':'./offline-test.json'
   }
   const fetch=window.fetch.bind(window),open=XMLHttpRequest.prototype.open
-  window.fetch=(uri,opts)=>fetch(mock(uri.url||uri)||uri,opts)
+  window.fetch=(uri,opts)=>{
+   const route=mock(uri.url||uri)
+   if(!route)return fetch(uri,opts)
+   const catalogue=route==='./catalogue-test.json'
+   return Promise.resolve(new Response(catalogue?'{"results":[],"total_pages":0}':'{}',{
+    status:catalogue?200:404,headers:{'Content-Type':'application/json'}
+   }))
+  }
   XMLHttpRequest.prototype.open=function(method,uri,...rest){
    return open.call(this,method,mock(uri)||uri,...rest)
   }
@@ -29,9 +57,17 @@ async function isolate(page,base,errors){
 const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.wasm':'application/wasm','.png':'image/png','.mp4':'video/mp4'}
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost')
- if(url.pathname==='/ISKRA/catalogue-test.json'){
-  res.writeHead(200,{'Content-Type':'application/json'})
-  return res.end('{"results":[],"total_pages":0}')
+ if(url.pathname==='/ISKRA/mirror-test'&&req.method==='POST'){
+  let body=''
+  req.on('data',chunk=>{body+=chunk})
+  req.on('end',()=>res.end(new URLSearchParams(body).get('data')||''))
+  return
+ }
+ if(url.pathname==='/ISKRA/region-test')return res.end('us')
+ if(url.pathname==='/ISKRA/catalogue-test.json'||url.pathname==='/ISKRA/offline-test.json'){
+  const catalogue=url.pathname==='/ISKRA/catalogue-test.json'
+  res.writeHead(catalogue?200:404,{'Content-Type':'application/json'})
+  return res.end(catalogue?'{"results":[],"total_pages":0}':'{}')
  }
  let name=decodeURIComponent(url.pathname.slice('/ISKRA/'.length))
  if(!name||name.endsWith('/'))name+='index.html'
@@ -100,6 +136,11 @@ async function check(browser,base,engine){
   await fit()
   console.log(engine,'TV installer, phone, QR and remote OK')
   await page.setViewportSize({width:1280,height:720})
+  // An old cached shell can replace ?tv before an update is activated.
+  await page.goto(base+'tv/')
+  await page.evaluate(()=>document.querySelector('#play').addEventListener('click',e=>e.preventDefault(),{once:true}))
+  await key('Enter')
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('iskra-tv-tab')),'yes')
   if(engine==='chrome'){
    // Validate the paths that cannot rely on newer Chromium built-ins.
    await page.addInitScript(()=>{
@@ -167,8 +208,11 @@ async function check(browser,base,engine){
   }
   await page.reload({waitUntil:'domcontentloaded'})
   await page.waitForSelector('#cinema .tools')
+  await page.waitForSelector('#dawn',{state:'detached'})
   assert.equal(await page.evaluate(()=>window.iskraPlatform),'tv')
   await page.goto(base,{waitUntil:'domcontentloaded'})
+  await page.waitForSelector('#cinema .tools')
+  await page.waitForSelector('#dawn',{state:'detached'})
   assert.equal(await page.evaluate(()=>window.iskraPlatform),'web')
   assert.deepEqual(errors,[])
   console.log(engine,'Web TV, navigation, pairing form and video sources OK')
@@ -212,6 +256,7 @@ async function macOffline(browser,base){
 }
 async function main(){
  console.log(output)
+ checkSession()
  const base='http://127.0.0.1:'+server.address().port+'/ISKRA/'
  for(const engine of ['chrome','webkit']){
   const browser=await (engine==='chrome'?chromium.launch({headless:true,chromiumSandbox:true,executablePath:process.env.CHROME,args:['--mute-audio']}):webkit.launch({headless:true}))
