@@ -4,9 +4,35 @@ const assert=require('node:assert/strict')
 const path=require('node:path'),fs=require('node:fs'),http=require('node:http')
 const root=path.resolve(process.argv[2]),sample=process.argv[3]
 const output=fs.mkdtempSync(path.resolve('build','tv-web-test-'))
+async function isolate(page,base,errors){
+ page.on('pageerror',e=>errors.push(e.message.replace(/\?[^\s]+/g,'').slice(0,120)))
+ await page.addInitScript(()=>{
+  // WebKit bypasses page interception once a service worker controls the tab.
+  // Keep external catalogue lookups on this test server even after a reload.
+  const mock=uri=>{
+   const url=new URL(uri,location.href)
+   if(!/^https?:$/.test(url.protocol)||url.origin===location.origin)return null
+   return /themoviedb\.org$/.test(url.hostname)?'./catalogue-test.json':'./offline-test.json'
+  }
+  const fetch=window.fetch.bind(window),open=XMLHttpRequest.prototype.open
+  window.fetch=(uri,opts)=>fetch(mock(uri.url||uri)||uri,opts)
+  XMLHttpRequest.prototype.open=function(method,uri,...rest){
+   return open.call(this,method,mock(uri)||uri,...rest)
+  }
+ })
+ await page.route('**/*',route=>{
+  const req=route.request(),url=new URL(req.url())
+  if(url.origin===new URL(base).origin||['blob:','data:'].includes(url.protocol))return route.continue()
+  return route.abort()
+ })
+}
 const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.wasm':'application/wasm','.png':'image/png','.mp4':'video/mp4'}
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost')
+ if(url.pathname==='/ISKRA/catalogue-test.json'){
+  res.writeHead(200,{'Content-Type':'application/json'})
+  return res.end('{"results":[],"total_pages":0}')
+ }
  let name=decodeURIComponent(url.pathname.slice('/ISKRA/'.length))
  if(!name||name.endsWith('/'))name+='index.html'
  const video=sample&&name==='sample.mp4'
@@ -28,11 +54,7 @@ async function check(browser,base,engine){
  const errors=[]
  const page=await browser.newPage({locale:'ru-RU',viewport:{width:1280,height:720},userAgent:engine==='chrome'?'Mozilla/5.0 (Linux; Android 11; Android TV) AppleWebKit/537.36 Chrome/119.0.0.0 Safari/537.36':undefined})
  page.setDefaultTimeout(14000)
- page.on('pageerror',e=>errors.push(e.message.slice(0,120)))
- await page.route('**/*',route=>{
-  const url=new URL(route.request().url())
-  return url.origin===new URL(base).origin||['blob:','data:'].includes(url.protocol)?route.continue():route.abort()
- })
+ await isolate(page,base,errors)
  const shot=id=>page.screenshot({path:path.join(output,engine+'-'+id+'.png'),fullPage:true})
  const key=k=>page.keyboard.press(k)
  const focus=()=>page.evaluate(()=>document.activeElement.id)
@@ -102,6 +124,7 @@ async function check(browser,base,engine){
   assert.equal(await page.evaluate(()=>'ё.ё'.replaceAll('ё','е').replaceAll('.','-')+['X','T'].at(-1)),'е-еT')
   assert.deepEqual(await page.evaluate(()=>[window.iskraPlatform,window.iskraPWA,window.iskraWebBuild]),['tv',true,true])
   await shot('home')
+  await page.locator('nav [data-go=home]').first().focus()
   const before=await page.evaluate(()=>document.activeElement.outerHTML.slice(0,120))
   await key('ArrowRight')
   assert.notEqual(await page.evaluate(()=>document.activeElement.outerHTML.slice(0,120)),before)
@@ -159,11 +182,7 @@ async function macOffline(browser,base){
  const page=await browser.newPage({viewport:{width:1366,height:820},locale:'ru-RU'})
  page.setDefaultTimeout(30000)
  const errors=[]
- page.on('pageerror',e=>errors.push(e.message))
- await page.route('**/*',route=>{
-  const url=new URL(route.request().url())
-  return url.origin===new URL(base).origin||['blob:','data:'].includes(url.protocol)?route.continue():route.abort()
- })
+ await isolate(page,base,errors)
  try{
   const open=async()=>{
    await page.goto(base,{waitUntil:'domcontentloaded'})
