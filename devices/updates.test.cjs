@@ -67,3 +67,43 @@ test('Pages fallback, silent outage and paired clients',async()=>{
  assert.deepEqual(down.alerts,[])
  assert.deepEqual((await mount('tv',next,{iskraHome:'http://localhost:18765'})).requests,[])
 })
+test('Mac-only updates preserve every other platform and reject a partial index',t=>{
+ const {spawnSync}=require('node:child_process')
+ const {createHash}=require('node:crypto')
+ const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'iskra-index-'))
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
+ const index=path.join(dir,'updates.json'),read=()=>JSON.parse(fs.readFileSync(index,'utf8'))
+ const write=rows=>fs.writeFileSync(index,JSON.stringify(rows))
+ const run=(...args)=>spawnSync(process.execPath,[path.join(__dirname,'release-index.cjs'),dir,dir,...args],{encoding:'utf8'})
+ const platforms=Object.keys(files),mac=platforms.filter(p=>p.startsWith('macOS-'))
+ const prior={tag_name:'v5.2.1',assets:platforms.map(p=>release('5.2.1',p).assets[0])}
+ const pinned=prior.assets.filter(item=>!item.name.includes('-macOS-'))
+ for(const target of platforms)fs.writeFileSync(path.join(dir,files[target](version)),target)
+ const full=run()
+ assert.equal(full.status,0,full.stderr)
+ const [latest]=read()
+ assert.equal(latest.tag_name,'v'+version)
+ assert.equal(latest.assets.length,platforms.length)
+ write([prior])
+ for(let i=0;i<2;i++){
+  const partial=run('--mac-only')
+  assert.equal(partial.status,0,partial.stderr)
+  const rows=read()
+  assert.equal(rows.length,2)
+  assert.equal(rows[0].tag_name,'v'+version)
+  assert.deepEqual(rows[1],{tag_name:prior.tag_name,assets:pinned})
+  assert.equal(rows[0].assets.length,mac.length)
+  for(const target of mac){
+   const {name,size,digest,browser_download_url}=rows[0].assets.find(item=>item.name===files[target](version))
+   assert.equal(size,target.length)
+   assert.equal(digest,'sha256:'+createHash('sha256').update(target).digest('hex'))
+   assert.equal(browser_download_url,'https://github.com/CyberRat-blip/ISKRA/releases/download/v'+version+'/'+name)
+  }
+ }
+ for(const assets of [pinned.slice(1),pinned.map(a=>({...a,browser_download_url:'https://example.invalid'}))]){
+  const saved=[{...prior,assets}]
+  write(saved)
+  assert.notEqual(run('--mac-only').status,0)
+  assert.deepEqual(read(),saved)
+ }
+})
