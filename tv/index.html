@@ -127,6 +127,10 @@
   var other=/Tizen|web0s|webOS|NetCast|Orsay/i.test(navigator.userAgent)
   var onTV=/Smart.?TV|Android TV|GoogleTV|AFT\w+|BRAVIA|MiTV/i.test(navigator.userAgent)||other
   var remote=onTV||window.innerWidth>740
+  // A cached 5.2.1 shell can replace ?tv before the new session script runs.
+  get('play').addEventListener('click',function(){
+    try{sessionStorage.setItem('iskra-tv-tab','yes')}catch(e){}
+  })
   if(other){
     get('setup').hidden=true
     get('hint').textContent='На этом телевизоре доступен запуск в браузере. APK предназначен для Android TV.'
