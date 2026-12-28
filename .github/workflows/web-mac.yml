@@ -5,6 +5,9 @@ on:
     branches: [iskra-tv]
     paths:
       - .github/workflows/web-mac.yml
+      - src/app.js
+      - desktop/Resources/web/remote.js
+      - desktop/Resources/web/devices.js
       - devices/test-tv-web.cjs
       - devices/test-clip.swift
       - devices/pwa/**

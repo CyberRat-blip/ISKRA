@@ -55,6 +55,14 @@
 #cinema .pocketMore svg{width:1.45em;height:1.45em}
 #cinema .pocketInstall{border-top:1px solid #ffffff20;margin-top:2em;padding:1em 0;line-height:1.45}
 #cinema .pocketInstall summary{cursor:pointer;color:var(--paper)}
+#cinema .pocketInstallMac{margin-top:1.5em}
+#cinemaDialog:has(.macInstall){width:min(440px,92vw)}
+#cinemaDialog .macInstall{line-height:1.55}
+#cinemaDialog .macInstall p{color:var(--muted);margin:.7em 0}
+#cinemaDialog .macInstall b{color:var(--paper)}
+#cinemaDialog .macInstall small{display:block;color:var(--muted)}
+#cinemaDialog .macInstall .pocketButtons{margin-top:1.25em;justify-content:flex-start}
+#cinemaDialog .macInstall [hidden]{display:none}
 #cinema .pocketFoot{font-size:.88em}
 #pocketVideo{position:fixed;inset:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;background:#000;color:#fff;font:500 16px/1.35 system-ui,sans-serif;overflow:hidden}
 #pocketVideo::backdrop{background:black}

@@ -773,6 +773,34 @@ function showApp(){
     startApp()
 }
 
+// The web library and paired devices can work while catalogue services are
+// unavailable. Allow quick probes to finish and let late results update the
+// catalogue in the background without advancing the startup queue twice.
+function catalogProbe(task){
+    if(!window.iskraWebBuild) return task
+
+    return (next)=>{
+        if(navigator.onLine === false) return next()
+
+        let waiting = true
+        let finish = ()=>{
+            if(!waiting) return
+
+            waiting = false
+            clearTimeout(timer)
+            next()
+        }
+        let timer = setTimeout(finish, 650)
+
+        try { task(finish) }
+        catch(error){
+            if(!waiting) throw error
+            console.warn('Catalog probe', error.message)
+            finish()
+        }
+    }
+}
+
 /**
  * Приоритетная загрузка
  */
@@ -802,7 +830,7 @@ function loadTask(developer){
 
         LoadingProgress.step(2)
 
-        Mirrors.task(next)
+        catalogProbe(Mirrors.task)(next)
     })
 
     // До чтения списка расширений даём пользователю удалить их в меню разработчика.
@@ -815,7 +843,7 @@ function loadTask(developer){
 
         let progress = new Progress()
 
-        progress.append([Plugins.task, VPN.task, Account.task])
+        progress.append([Plugins.task, catalogProbe(VPN.task), Account.task])
 
         progress.start(next)
     })

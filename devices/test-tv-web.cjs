@@ -23,7 +23,7 @@ function checkSession(){
  assert.equal(mode('?component=main'),'tv')
  assert.equal(mode(''),'web')
 }
-async function isolate(page,base,errors){
+async function isolate(page,base,errors,stalled){
  page.on('pageerror',e=>errors.push(e.message.replace(/\?[^\s]+/g,'').slice(0,120)))
  await page.addInitScript(()=>{
   // WebKit bypasses page interception once a service worker controls the tab.
@@ -33,7 +33,8 @@ async function isolate(page,base,errors){
    if(!/^https?:$/.test(url.protocol)||url.origin===location.origin)return null
    if(url.pathname==='/api/checker')return './mirror-test'
    if(url.hostname.startsWith('geo.'))return './region-test'
-   return /themoviedb\.org$|^tmdb\./.test(url.hostname)?'./catalogue-test.json':'./offline-test.json'
+   const catalogue=/themoviedb\.org$/.test(url.hostname)||(/^tmdb\./.test(url.hostname)&&url.pathname==='/')
+   return catalogue?'./catalogue-test.json':'./offline-test.json'
   }
   const fetch=window.fetch.bind(window),open=XMLHttpRequest.prototype.open
   window.fetch=(uri,opts)=>{
@@ -50,6 +51,10 @@ async function isolate(page,base,errors){
  })
  await page.route('**/*',route=>{
   const req=route.request(),url=new URL(req.url())
+  if(stalled&&/\/(mirror|region)-test$/.test(url.pathname)){
+   stalled.add(url.pathname)
+   return
+  }
   if(url.origin===new URL(base).origin||['blob:','data:'].includes(url.protocol))return route.continue()
   return route.abort()
  })
@@ -222,6 +227,63 @@ async function check(browser,base,engine){
   throw e
  }finally{await page.close()}
 }
+async function slowCatalogue(browser,base){
+ const page=await browser.newPage({viewport:{width:854,height:480},serviceWorkers:'block'})
+ const errors=[],stalled=new Set()
+ await isolate(page,base,errors,stalled)
+ try{
+  await page.goto(base+'?tv',{waitUntil:'domcontentloaded'})
+  await page.locator('#cinema .tools .jobsIcon').click({timeout:12500})
+  await page.locator('.pocketAdd').waitFor({timeout:4000})
+  assert.equal(await page.locator('.pocketInstall,.pocketInstallMac').count(),0)
+  assert.equal(stalled.size,2)
+  assert.equal(await page.locator('#webLaunchHelp').count(),0)
+  assert.deepEqual(errors,[])
+  console.log('TV library opens while both catalogue probes are pending')
+ }finally{await page.close()}
+}
+async function macInstall(browser,base,engine){
+ const userAgent='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/'+(engine==='chrome'
+  ?'537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36'
+  :'605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15')
+ const page=await browser.newPage({userAgent,viewport:{width:1180,height:740},locale:'ru-RU'})
+ const errors=[]
+ await isolate(page,base,errors)
+ try{
+  await page.goto(base+'?mac',{waitUntil:'domcontentloaded'})
+  const panel=page.locator('dialog[open] .macInstall')
+  await panel.waitFor({timeout:25000})
+  await page.waitForSelector('#dawn',{state:'detached'})
+  assert.doesNotMatch(await page.locator('body').innerText(),/(?:Type|Reference|Syntax)Error:/)
+  assert.match(await panel.innerText(),engine==='chrome'?/Chrome/:/Добавить в Dock/)
+  await page.screenshot({path:path.join(output,engine+'-install-mac.png')})
+  if(engine==='chrome'){
+   await page.evaluate(()=>{
+    const e=new Event('beforeinstallprompt',{cancelable:true})
+    window.promptCount=0
+    e.prompt=async()=>{window.promptCount++}
+    e.userChoice=Promise.resolve({outcome:'dismissed'})
+    dispatchEvent(e)
+   })
+   assert.equal(await page.evaluate(()=>window.promptCount),0)
+   await panel.locator('[data-install]').click()
+   assert.equal(await page.evaluate(()=>window.promptCount),1)
+  }
+  assert.equal(await panel.locator('[data-install]').isVisible(),false)
+  await panel.locator('[data-continue]').click()
+  await page.locator('.jobsIcon').click()
+  await page.locator('.pocketInstallMac').click()
+  await panel.waitFor()
+  await page.keyboard.press('Escape')
+  await panel.waitFor({state:'detached'})
+  await page.goto(base,{waitUntil:'domcontentloaded'})
+  await page.waitForSelector('#cinema .tools')
+  await page.waitForSelector('#dawn',{state:'detached'})
+  assert.equal(await panel.count(),0)
+  assert.deepEqual(errors,[])
+  console.log(engine,'Mac installation guide, manual action and normal launch OK')
+ }finally{await page.close()}
+}
 async function macOffline(browser,base){
  const page=await browser.newPage({viewport:{width:1366,height:820},locale:'ru-RU'})
  page.setDefaultTimeout(30000)
@@ -262,6 +324,8 @@ async function main(){
   const browser=await (engine==='chrome'?chromium.launch({headless:true,chromiumSandbox:true,executablePath:process.env.CHROME,args:['--mute-audio']}):webkit.launch({headless:true}))
   try{
    await check(browser,base,engine)
+   if(engine==='chrome')await slowCatalogue(browser,base)
+   await macInstall(browser,base,engine)
    if(process.platform==='darwin'&&engine==='webkit'&&sample)await macOffline(browser,base)
   }finally{await browser.close()}
  }

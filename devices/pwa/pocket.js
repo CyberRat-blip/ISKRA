@@ -14,6 +14,23 @@ window.IskraPocket=(()=>{
  }
  const hls=url=>/\.m3u8(?:$|[?#])/i.test(url||'')
  const installed=()=>navigator.standalone||matchMedia('(display-mode: standalone)').matches
+ const tv=window.iskraPlatform==='tv'
+ const mac=!tv&&(window.iskraMacInstall||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints<2))
+ const chrome=/(?:Chrome|Chromium)\//.test(navigator.userAgent)&&!/Edg\/|OPR\//.test(navigator.userAgent)
+ let installPrompt,installPanel
+ if(mac&&!installed()){
+  window.addEventListener('beforeinstallprompt',event=>{
+   if(!window.iskraMacInstall&&!installPanel?.isConnected)return
+   event.preventDefault()
+   installPrompt=event
+   if(installPanel?.isConnected)installPanel.querySelector('[data-install]').hidden=false
+  })
+  window.addEventListener('appinstalled',()=>{
+   installPrompt=null
+   installPanel?.closest('dialog')?.close()
+   document.querySelector('.pocketInstallMac')?.remove()
+  })
+ }
  function init({L,owner,show,dialog,root,main,esc,ic,id,compact,title,remember,track,linked,server,plugins,go,tell,refresh}){
   let rows=[],available=false,job,worker=false,failed='',blocked=false,playDialog,mediaGeneration=0
   const key=(c,season,episode)=>owner+'/'+(c?id(c)+(c.media_type==='tv'?'/'+season+'/'+episode:''):crypto.randomUUID())
@@ -22,6 +39,37 @@ window.IskraPocket=(()=>{
   const info=r=>r.file?size(r.size):'Онлайн'
   const onShelf=()=>main.dataset.section==='downloads'&&!!$(main,'.pocketShelf')
   const update=()=>{if(onShelf())render();refresh()}
+  function installMac(){
+   if(installed()||!mac||dialog.open)return
+   const steps=chrome
+    ?'<p>В Chrome откройте <b>⋮ → Транслировать, сохранить, поделиться → Установить страницу как приложение</b>.</p>'
+    :'<p>В Safari выберите <b>Файл → Добавить в Dock</b> и нажмите <b>Добавить</b>.</p><small>Для этого нужна macOS 14 или новее.</small>'
+   const box=show('ISKRA на Mac','<div class="macInstall">'+steps+
+    '<div class="pocketButtons"><button class="primary" data-install>Установить</button>'+
+    '<button class="secondary" data-continue>Продолжить в браузере</button></div></div>')
+   installPanel=$(box,'.macInstall')
+   const button=$(box,'[data-install]')
+   button.hidden=!installPrompt
+   button.onclick=async()=>{
+    if(!installPrompt)return
+    const prompt=installPrompt
+    installPrompt=null
+    button.hidden=true
+    try{
+     await prompt.prompt()
+     if((await prompt.userChoice).outcome==='accepted'&&button.isConnected)dialog.close()
+    }catch{if(button.isConnected)tell('Установите ISKRA через меню браузера.')}
+   }
+   $(box,'[data-continue]').onclick=()=>dialog.close()
+   dialog.addEventListener('close',()=>{installPanel=null},{once:true})
+  }
+  function installHelp(){
+   if(installed()||tv)return ''
+   if(mac)return '<button class="secondary pocketInstallMac" type="button">Как установить на Mac</button>'
+   if(!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)&&navigator.maxTouchPoints<2)return ''
+   return '<details class="pocketInstall"><summary>Как установить на телефон</summary><p>На iPhone откройте этот сайт в Safari. В меню «Поделиться» выберите «На экран Домой». Откройте ISKRA с новой иконки и привяжите профиль там.</p><p>На Android выберите «Установить приложение» в меню браузера.</p></details>'
+  }
+  if(window.iskraMacInstall)requestAnimationFrame(installMac)
   async function reload(){
    try{
     rows=(await db.list(owner)).sort((a,b)=>b.modified-a.modified)
@@ -220,9 +268,11 @@ window.IskraPocket=(()=>{
    main.innerHTML='<div class="content pocketShelf"><div class="heading"><h1>На устройстве</h1><button class="primary pocketAdd">'+ic('plus')+'Добавить</button></div>'+
     '<div class="pocketSummary"><span class="pocketStatus"></span>'+(total?'<span>Занято '+size(total)+'</span>':'')+'</div><div class="pocketTransfer" role="status"></div>'+
     (rows.length?'<div class="pocketItems">'+rows.map(item).join('')+'</div>':'<div class="pocketEmpty">'+ic('download')+'<h2>Видео с собой</h2><p>Выберите файл или сохраните видео по прямой ссылке. Скачанное можно смотреть без ПК и интернета.</p></div>')+
-    (installed()?'':'<details class="pocketInstall"><summary>Как установить на телефон</summary><p>На iPhone откройте этот сайт в Safari. В меню «Поделиться» выберите «На экран Домой». Откройте ISKRA с новой иконки и привяжите профиль там.</p><p>На Android выберите «Установить приложение» в меню браузера.</p></details>')+
+    installHelp()+
     '<p class="pocketFoot">Сохранённые копии хранятся только в этом приложении. При очистке данных сайта они удалятся.</p></div>'
    status();transfer()
+   const setup=$(main,'.pocketInstallMac')
+   if(setup)setup.onclick=installMac
    $(main,'.pocketAdd').onclick=()=>source(null)
    for(const el of main.querySelectorAll('.pocketItems article')){
     const row=rows[+el.dataset.at]
