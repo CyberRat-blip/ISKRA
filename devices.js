@@ -103,7 +103,7 @@ window.IskraDevices = (() => {
       hashOf,
       releaseLink
     } = _ref;
-    const tv = window.iskraPlatform === 'tv' && location.origin === 'http://localhost:8181' && !new URLSearchParams(location.search).has('tv');
+    const tv = window.iskraPlatform === 'tv' && !window.iskraWebBuild && location.origin === 'http://localhost:8181';
     const cross = !!window.iskraCross;
     const pc = cross || !!window.iskraDeviceHost && !!((_window$chrome = window.chrome) !== null && _window$chrome !== void 0 && _window$chrome.webview) && location.origin === 'http://localhost:8181';
     const fromPC = window.iskraHomeKind === 'pc',

@@ -235,8 +235,12 @@
     });
   }, true);
   window.addEventListener('keydown', e => {
-    var _e$target$closest2, _e$target2, _e$target$closest2$bo;
+    var _dialog, _e$target$closest2, _e$target2, _e$target$closest2$bo;
     if (!front() || e.ctrlKey || e.altKey) return;
+    if ((_dialog = dialog()) !== null && _dialog !== void 0 && _dialog.tvKey && !['Escape', 'Backspace', 'GoBack', 'BrowserBack'].includes(e.key) && ![10009, 461, 4, 27].includes(e.keyCode)) {
+      dialog().tvKey(e);
+      return;
+    }
     if ((_e$target$closest2 = (_e$target2 = e.target).closest) !== null && _e$target$closest2 !== void 0 && (_e$target$closest2 = _e$target$closest2.call(_e$target2, '.boardPicker')) !== null && _e$target$closest2 !== void 0 && (_e$target$closest2$bo = _e$target$closest2.boardKey) !== null && _e$target$closest2$bo !== void 0 && _e$target$closest2$bo.call(_e$target$closest2, e)) {
       e.preventDefault();
       e.stopImmediatePropagation();
